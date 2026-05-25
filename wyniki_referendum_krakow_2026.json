@@ -1,0 +1,70 @@
+{
+  "metadata": {
+    "source": "https://wybory.gov.pl/referendum_gminne_2024_2029/pl/4387/wyniki",
+    "data_endpoint": "https://wybory.gov.pl/referendum_gminne_2024_2029/data/details/4387.blob",
+    "list_endpoint": "https://wybory.gov.pl/referendum_gminne_2024_2029/data/list.blob",
+    "format": "Protocol Buffers (binary)",
+    "gmina_id": 4387,
+    "gmina": "m. Kraków",
+    "data_aktualizacji": "25 maja 2026 8:53",
+    "data_referendum": "24 maja 2026"
+  },
+  "sprawy_referendalne": [
+    {
+      "nr": 1,
+      "dotyczy": "Odwołania Prezydenta Miasta Krakowa przed upływem kadencji",
+      "wynik_glosowania": {
+        "tak_procent": 97.93,
+        "nie_procent": 2.07
+      },
+      "waznosc": "Referendum jest ważne, gdyż wzięło w nim udział nie mniej niż 3/5 liczby biorących udział w wyborze odwoływanego organu",
+      "wynik": "Prezydent Miasta Krakowa został odwołany, gdyż za odwołaniem organu oddano więcej niż połowę ważnie oddanych głosów"
+    },
+    {
+      "nr": 2,
+      "dotyczy": "Odwołania Rady Miasta Krakowa przed upływem kadencji",
+      "wynik_glosowania": {
+        "tak_procent": 96.16,
+        "nie_procent": 3.84
+      },
+      "waznosc": "Referendum jest nieważne, gdyż wzięło w nim udział mniej niż 3/5 liczby biorących udział w wyborze odwoływanego organu",
+      "wynik": "Rada Miasta Krakowa nie została odwołana"
+    }
+  ],
+  "dane_szczegolowe_sprawa_1": {
+    "kontekst": {
+      "data_wyborow_organu": "21 kwietnia 2024",
+      "liczba_glosujacych_w_wyborach": 264257,
+      "prog_3_5": 158555
+    },
+    "rozliczenie_kart": {
+      "1_uprawnieni": 587637,
+      "1a_uprawnieni_czesc_A": 587269,
+      "1b_uprawnieni_czesc_B": 368,
+      "2_karty_otrzymane": 534212,
+      "3_karty_niewykorzystane": 358047,
+      "4_wydano_karty": 176168,
+      "4a_wydano_czesc_A": 176074,
+      "4b_wydano_czesc_B": 94,
+      "5_glosujacy_przez_pelnomocnika": 57,
+      "6_wyslano_pakiety": 110,
+      "7_otrzymano_kopert_zwrotnych": 102,
+      "7a_brak_oswiadczenia": 3,
+      "7b_niepodpisane_oswiadczenie": 3,
+      "7c_brak_koperty_na_karte": 0,
+      "7d_niezaklejona_koperta": 2,
+      "7e_koperty_wrzucone_do_urn": 96
+    },
+    "ustalenie_wynikow": {
+      "8_karty_z_urn": 176245,
+      "8a_karty_z_kopert": 94,
+      "9_karty_niewazne": 17,
+      "10_karty_wazne_frekwencja": 176228,
+      "11_glosy_niewazne": 1016,
+      "12_glosy_wazne": 175212,
+      "13a_glosy_tak": 171581,
+      "13b_glosy_nie": 3631
+    },
+    "frekwencja_procent": 29.99
+  }
+}

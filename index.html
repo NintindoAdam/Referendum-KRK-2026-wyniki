@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Referendum Kraków 2026 — Mapa wyników</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: #1a1a2e; display: flex; }
+  #sidebar {
+    width: 370px; min-width: 370px; height: 100vh;
+    background: rgba(14, 14, 28, 0.98);
+    border-right: 1px solid rgba(255,255,255,0.08);
+    display: flex; flex-direction: column;
+    z-index: 1001; position: relative;
+  }
+  #sidebar-header {
+    padding: 16px 16px 12px; border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  #sidebar-header h2 {
+    color: #fff; font-size: 14px; font-weight: 700; margin-bottom: 10px;
+  }
+  #sidebar-search {
+    width: 100%; padding: 8px 12px; border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.06);
+    color: #e2e8f0; font-size: 13px; outline: none;
+    font-family: inherit;
+  }
+  #sidebar-search::placeholder { color: rgba(255,255,255,0.3); }
+  #sidebar-search:focus { border-color: rgba(59,130,246,0.5); background: rgba(255,255,255,0.08); }
+
+  #sidebar-sort {
+    display: flex; gap: 4px; margin-top: 8px;
+  }
+  .sort-btn {
+    padding: 5px 10px; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px;
+    background: transparent; color: rgba(255,255,255,0.5); font-size: 11px;
+    cursor: pointer; font-family: inherit; font-weight: 600;
+    transition: all 0.15s ease;
+  }
+  .sort-btn:hover { color: rgba(255,255,255,0.8); background: rgba(255,255,255,0.05); }
+  .sort-btn.active { background: rgba(59,130,246,0.2); color: #93c5fd; border-color: rgba(59,130,246,0.3); }
+
+  #sidebar-list {
+    flex: 1; overflow-y: auto; overflow-x: hidden;
+    scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.15) transparent;
+  }
+  #sidebar-list::-webkit-scrollbar { width: 6px; }
+  #sidebar-list::-webkit-scrollbar-track { background: transparent; }
+  #sidebar-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
+
+  .sidebar-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 16px; cursor: pointer;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    transition: background 0.12s ease;
+  }
+  .sidebar-row:hover { background: rgba(255,255,255,0.04); }
+  .sidebar-row.selected { background: rgba(59,130,246,0.12); }
+  .sidebar-row .row-nr {
+    color: rgba(255,255,255,0.35); font-size: 12px; font-weight: 700;
+    min-width: 28px; text-align: right; font-variant-numeric: tabular-nums;
+  }
+  .sidebar-row .row-body { flex: 1; min-width: 0; }
+  .sidebar-row .row-adres {
+    color: rgba(255,255,255,0.7); font-size: 12px; line-height: 1.3;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .sidebar-row .row-stats {
+    display: flex; align-items: center; gap: 8px; margin-top: 4px;
+  }
+  .sidebar-row .row-bar-track {
+    flex: 1; height: 6px; background: rgba(255,255,255,0.06);
+    border-radius: 3px; overflow: hidden;
+  }
+  .sidebar-row .row-bar-fill {
+    height: 100%; border-radius: 3px;
+    transition: width 0.3s ease;
+  }
+  .sidebar-row .row-pct {
+    color: #93c5fd; font-size: 12px; font-weight: 700; min-width: 42px;
+    text-align: right; font-variant-numeric: tabular-nums;
+  }
+
+  #sidebar-footer {
+    padding: 10px 16px; border-top: 1px solid rgba(255,255,255,0.08);
+    font-size: 11px; color: rgba(255,255,255,0.35); text-align: center;
+  }
+
+  #map { flex: 1; height: 100vh; }
+
+  .controls {
+    position: absolute; top: 16px; right: 16px; z-index: 1000;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .toggle-group {
+    background: rgba(20, 20, 40, 0.92);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px; padding: 6px; display: flex; gap: 4px;
+  }
+  .toggle-btn {
+    padding: 10px 16px; border: none; border-radius: 8px;
+    background: transparent; color: rgba(255,255,255,0.6);
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: all 0.2s ease; white-space: nowrap;
+  }
+  .toggle-btn:hover { color: rgba(255,255,255,0.9); background: rgba(255,255,255,0.08); }
+  .toggle-btn.active { background: rgba(255,255,255,0.15); color: #fff; }
+  .toggle-btn.active[data-mode="frekwencja"] { background: rgba(59,130,246,0.3); color: #93c5fd; }
+  .toggle-btn.active[data-mode="p1"] { background: rgba(34,197,94,0.3); color: #86efac; }
+  .toggle-btn.active[data-mode="p2"] { background: rgba(168,85,247,0.3); color: #d8b4fe; }
+
+  .info-panel {
+    background: rgba(20, 20, 40, 0.92);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px; padding: 16px; color: #e2e8f0;
+    max-width: 320px;
+  }
+  .info-panel h2 { font-size: 15px; font-weight: 700; margin-bottom: 4px; color: #fff; }
+  .info-panel .subtitle { font-size: 12px; color: rgba(255,255,255,0.5); margin-bottom: 12px; }
+  .stat-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; }
+  .stat-row .label { color: rgba(255,255,255,0.6); }
+  .stat-row .value { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .legend {
+    background: rgba(20, 20, 40, 0.92);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px; padding: 14px 16px;
+    position: absolute; bottom: 32px; right: 16px; z-index: 1000;
+    color: #e2e8f0; min-width: 200px;
+  }
+  .legend-title { font-size: 12px; font-weight: 600; margin-bottom: 8px; color: rgba(255,255,255,0.7); text-transform: uppercase; letter-spacing: 0.5px; }
+  .legend-gradient {
+    height: 12px; border-radius: 6px; margin-bottom: 6px;
+  }
+  .legend-labels { display: flex; justify-content: space-between; font-size: 11px; color: rgba(255,255,255,0.5); }
+  .legend-size { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); }
+  .legend-size span { font-size: 11px; color: rgba(255,255,255,0.5); }
+
+  .leaflet-tooltip.custom-tooltip {
+    background: rgba(15, 15, 30, 0.95);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 10px; padding: 12px 16px;
+    color: #e2e8f0; font-family: 'Segoe UI', system-ui, sans-serif;
+    font-size: 13px; line-height: 1.5;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    max-width: 340px;
+  }
+  .leaflet-tooltip.custom-tooltip::before { display: none; }
+  .tt-header { font-weight: 700; font-size: 14px; color: #fff; margin-bottom: 6px; }
+  .tt-address { font-size: 11px; color: rgba(255,255,255,0.45); margin-bottom: 10px; }
+  .tt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+  .tt-label { color: rgba(255,255,255,0.5); font-size: 12px; }
+  .tt-value { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .tt-divider { grid-column: 1/-1; border-top: 1px solid rgba(255,255,255,0.08); margin: 4px 0; }
+  .tt-highlight { color: #86efac; }
+  .tt-highlight-blue { color: #93c5fd; }
+  .tt-highlight-purple { color: #d8b4fe; }
+
+  .title-bar {
+    position: absolute; top: 16px; left: 386px; z-index: 1000;
+  }
+  .title-bar h1 {
+    background: rgba(20, 20, 40, 0.92);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px; padding: 14px 20px;
+    color: #fff; font-size: 16px; font-weight: 700;
+  }
+  .title-bar h1 small {
+    display: block; font-size: 11px; font-weight: 400;
+    color: rgba(255,255,255,0.45); margin-top: 2px;
+  }
+
+  .stats-bar {
+    position: absolute; bottom: 32px; left: 386px; z-index: 1000;
+    display: flex; gap: 8px;
+  }
+  .stat-card {
+    background: rgba(20, 20, 40, 0.92);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px; padding: 12px 16px;
+    color: #e2e8f0; text-align: center; min-width: 110px;
+  }
+  .stat-card .stat-num { font-size: 20px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+  .stat-card .stat-desc { font-size: 10px; color: rgba(255,255,255,0.45); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <div id="sidebar-header">
+    <h2>Komisje obwodowe</h2>
+    <input type="text" id="sidebar-search" placeholder="Szukaj po numerze lub adresie..." />
+    <div id="sidebar-sort">
+      <button class="sort-btn active" data-sort="nr" onclick="setSidebarSort('nr')">Nr</button>
+      <button class="sort-btn" data-sort="frekwencja-desc" onclick="setSidebarSort('frekwencja-desc')">Frekwencja ↓</button>
+      <button class="sort-btn" data-sort="frekwencja-asc" onclick="setSidebarSort('frekwencja-asc')">Frekwencja ↑</button>
+      <button class="sort-btn" data-sort="uprawnieni" onclick="setSidebarSort('uprawnieni')">Uprawnieni</button>
+    </div>
+  </div>
+  <div id="sidebar-list"></div>
+  <div id="sidebar-footer">453 komisji obwodowych</div>
+</div>
+
+<div id="map"></div>
+
+<div class="title-bar">
+  <h1>Referendum Kraków 2026
+    <small>24 maja 2026 — wyniki per komisja obwodowa</small>
+  </h1>
+</div>
+
+<div class="controls">
+  <div class="toggle-group">
+    <button class="toggle-btn active" data-mode="frekwencja" onclick="setMode('frekwencja')">Frekwencja</button>
+    <button class="toggle-btn" data-mode="p1" onclick="setMode('p1')">Prezydent</button>
+    <button class="toggle-btn" data-mode="p2" onclick="setMode('p2')">Rada Miasta</button>
+  </div>
+</div>
+
+<div class="stats-bar">
+  <div class="stat-card">
+    <div class="stat-num">453</div>
+    <div class="stat-desc">Obwody</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-num">587 637</div>
+    <div class="stat-desc">Uprawnionych</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-num">29,99%</div>
+    <div class="stat-desc">Frekwencja</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-num" style="color: #86efac;">97,93%</div>
+    <div class="stat-desc">TAK — Prezydent</div>
+  </div>
+</div>
+
+<div id="overlap-indicator" style="display:none; position:absolute; bottom:100px; left:50%; transform:translateX(-50%); z-index:1000; background:rgba(20,20,40,0.92); backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.15); border-radius:10px; padding:8px 16px; color:#e2e8f0; font-size:13px; font-weight:600; white-space:nowrap; pointer-events:none;"></div>
+
+<div class="legend" id="legend">
+  <div class="legend-title" id="legend-title">Frekwencja</div>
+  <div class="legend-gradient" id="legend-gradient"></div>
+  <div class="legend-labels">
+    <span id="legend-min">0%</span>
+    <span id="legend-max">60%</span>
+  </div>
+  <div class="legend-size" id="legend-size-hint">
+    <span>Rozmiar = frekwencja (większy = wyższa)</span>
+  </div>
+  <div class="legend-size" style="border-top:none; padding-top:4px; margin-top:4px;">
+    <span>Kliknij punkt, ← → by przełączać nakładające się</span>
+  </div>
+</div>
+
+<script>
+const map = L.map('map', {
+  center: [50.0614, 19.9366],
+  zoom: 12,
+  zoomControl: false
+});
+
+L.control.zoom({ position: 'bottomleft' }).addTo(map);
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
+  subdomains: 'abcd',
+  maxZoom: 19
+}).addTo(map);
+
+let currentMode = 'frekwencja';
+let markers = [];
+let obwodyData = [];
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+function colorForFrekwencja(val) {
+  const t = Math.min(Math.max(val / 55, 0), 1);
+  const r = Math.round(lerp(30, 59, t));
+  const g = Math.round(lerp(58, 130, t));
+  const b_ = Math.round(lerp(138, 246, t));
+  return `rgb(${r},${g},${b_})`;
+}
+
+function colorForTakPct(val) {
+  // 90-100% range for this referendum (almost all TAK)
+  // Green (high TAK) to Red (lower TAK)
+  const t = Math.min(Math.max((val - 85) / 15, 0), 1);
+  if (t > 0.5) {
+    const s = (t - 0.5) * 2;
+    return `rgb(${Math.round(lerp(250, 34, s))},${Math.round(lerp(204, 197, s))},${Math.round(lerp(21, 94, s))})`;
+  } else {
+    const s = t * 2;
+    return `rgb(${Math.round(lerp(239, 250, s))},${Math.round(lerp(68, 204, s))},${Math.round(lerp(68, 21, s))})`;
+  }
+}
+
+function colorForP2(val) {
+  const t = Math.min(Math.max((val - 80) / 20, 0), 1);
+  if (t > 0.5) {
+    const s = (t - 0.5) * 2;
+    return `rgb(${Math.round(lerp(250, 168, s))},${Math.round(lerp(180, 85, s))},${Math.round(lerp(220, 247, s))})`;
+  } else {
+    const s = t * 2;
+    return `rgb(${Math.round(lerp(239, 250, s))},${Math.round(lerp(68, 180, s))},${Math.round(lerp(100, 220, s))})`;
+  }
+}
+
+function getColor(obw) {
+  if (currentMode === 'frekwencja') return colorForFrekwencja(obw.frekwencja);
+  if (currentMode === 'p1') return colorForTakPct(obw.p1_tak_pct);
+  return colorForP2(obw.p2_tak_pct);
+}
+
+function getValue(obw) {
+  if (currentMode === 'frekwencja') return obw.frekwencja;
+  if (currentMode === 'p1') return obw.p1_tak_pct;
+  return obw.p2_tak_pct;
+}
+
+function getRadius(obw) {
+  if (currentMode === 'frekwencja') {
+    return Math.max(3, Math.min(20, 3 + obw.frekwencja * 0.34));
+  }
+  return Math.max(4, Math.min(18, Math.sqrt(obw.uprawnieni / 40)));
+}
+
+function formatNum(n) {
+  return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
+function buildTooltip(obw) {
+  return `
+    <div class="tt-header">Obwód nr ${obw.nr}</div>
+    <div class="tt-address">${obw.adres}</div>
+    <div class="tt-grid">
+      <span class="tt-label">Frekwencja</span>
+      <span class="tt-value tt-highlight-blue">${obw.frekwencja.toFixed(1)}%</span>
+      <span class="tt-label">Uprawnionych</span>
+      <span class="tt-value">${formatNum(obw.uprawnieni)}</span>
+      <span class="tt-label">Głosujących</span>
+      <span class="tt-value">${formatNum(obw.glosujacy)}</span>
+      <div class="tt-divider"></div>
+      <span class="tt-label" style="grid-column:1/-1; color:rgba(255,255,255,0.35); font-size:11px;">Odwołanie Prezydenta</span>
+      <span class="tt-label">TAK — za odwołaniem</span>
+      <span class="tt-value tt-highlight">${formatNum(obw.p1_tak)} (${obw.p1_tak_pct.toFixed(1)}%)</span>
+      <span class="tt-label">NIE — za pozostawieniem</span>
+      <span class="tt-value" style="color:rgba(255,255,255,0.5)">${formatNum(obw.p1_nie)} (${(100-obw.p1_tak_pct).toFixed(1)}%)</span>
+      <div class="tt-divider"></div>
+      <span class="tt-label" style="grid-column:1/-1; color:rgba(255,255,255,0.35); font-size:11px;">Odwołanie Rady Miasta</span>
+      <span class="tt-label">TAK — za odwołaniem</span>
+      <span class="tt-value tt-highlight-purple">${formatNum(obw.p2_tak)} (${obw.p2_tak_pct.toFixed(1)}%)</span>
+      <span class="tt-label">NIE — za pozostawieniem</span>
+      <span class="tt-value" style="color:rgba(255,255,255,0.5)">${formatNum(obw.p2_nie)} (${(100-obw.p2_tak_pct).toFixed(1)}%)</span>
+    </div>
+  `;
+}
+
+function updateLegend() {
+  const el = document.getElementById('legend');
+  const title = document.getElementById('legend-title');
+  const gradient = document.getElementById('legend-gradient');
+  const minLabel = document.getElementById('legend-min');
+  const maxLabel = document.getElementById('legend-max');
+
+  const sizeHint = document.getElementById('legend-size-hint');
+  if (currentMode === 'frekwencja') {
+    title.textContent = 'Frekwencja';
+    gradient.style.background = 'linear-gradient(to right, rgb(30,58,138), rgb(59,130,246))';
+    minLabel.textContent = '0%';
+    maxLabel.textContent = '55%+';
+    sizeHint.innerHTML = '<span>Rozmiar = frekwencja (większy = wyższa)</span>';
+  } else if (currentMode === 'p1') {
+    title.textContent = 'Prezydent — % TAK';
+    gradient.style.background = 'linear-gradient(to right, rgb(239,68,68), rgb(250,204,21), rgb(34,197,94))';
+    minLabel.textContent = '85%';
+    maxLabel.textContent = '100%';
+    sizeHint.innerHTML = '<span>Rozmiar = liczba uprawnionych</span>';
+  } else {
+    title.textContent = 'Rada Miasta — % TAK';
+    gradient.style.background = 'linear-gradient(to right, rgb(239,68,100), rgb(250,180,220), rgb(168,85,247))';
+    minLabel.textContent = '80%';
+    maxLabel.textContent = '100%';
+    sizeHint.innerHTML = '<span>Rozmiar = liczba uprawnionych</span>';
+  }
+}
+
+function renderMarkers() {
+  markers.forEach(m => map.removeLayer(m));
+  markers = [];
+
+  obwodyData.forEach(obw => {
+    if (!obw.lat || !obw.lng) return;
+    const color = getColor(obw);
+    const radius = getRadius(obw);
+
+    const marker = L.circleMarker([obw.lat, obw.lng], {
+      radius: radius,
+      fillColor: color,
+      color: 'rgba(255,255,255,0.25)',
+      weight: 1,
+      opacity: 1,
+      fillOpacity: 0.75,
+    }).addTo(map);
+
+    marker._obw = obw;
+
+    marker.bindTooltip(buildTooltip(obw), {
+      className: 'custom-tooltip',
+      direction: 'top',
+      offset: [0, -radius],
+      sticky: false,
+    });
+
+    marker.on('mouseover', function() {
+      if (pinnedMarker && pinnedMarker !== this) return;
+      this.setStyle({ weight: 2, color: '#fff', fillOpacity: 1 });
+      this.bringToFront();
+    });
+    marker.on('mouseout', function() {
+      if (pinnedMarker === this) return;
+      this.setStyle({ weight: 1, color: 'rgba(255,255,255,0.25)', fillOpacity: 0.75 });
+    });
+    marker.on('click', function(e) {
+      L.DomEvent.stopPropagation(e);
+      if (pinnedMarker === this) {
+        unpinMarker();
+      } else {
+        pinMarker(this);
+      }
+    });
+
+    markers.push(marker);
+  });
+
+  // Sort: largest dots rendered first (bottom), smallest on top so they're clickable
+  if (currentMode === 'frekwencja') {
+    markers.sort((a, b) => b._obw.frekwencja - a._obw.frekwencja);
+  } else {
+    markers.sort((a, b) => b._obw.uprawnieni - a._obw.uprawnieni);
+  }
+  markers.forEach(m => m.bringToFront());
+
+  updateLegend();
+}
+
+function setMode(mode) {
+  unpinMarker();
+  currentMode = mode;
+  document.querySelectorAll('.toggle-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.mode === mode);
+  });
+  renderMarkers();
+}
+
+// Overlap cycling: click on a marker to pin it, click again or press Esc to unpin.
+// While pinned, use arrow keys or scroll to cycle through overlapping markers at the same spot.
+let pinnedMarker = null;
+let overlapGroup = [];
+let overlapIndex = 0;
+
+function getOverlappingMarkers(target) {
+  const targetPx = map.latLngToContainerPoint(target.getLatLng());
+  return markers.filter(m => {
+    const px = map.latLngToContainerPoint(m.getLatLng());
+    const dist = targetPx.distanceTo(px);
+    return dist < Math.max(target.options.radius, m.options.radius) + 4;
+  });
+}
+
+function pinMarker(marker) {
+  if (pinnedMarker) unpinMarker();
+  pinnedMarker = marker;
+  overlapGroup = getOverlappingMarkers(marker);
+  overlapIndex = overlapGroup.indexOf(marker);
+  if (overlapIndex < 0) overlapIndex = 0;
+  highlightPinned();
+}
+
+function unpinMarker() {
+  if (pinnedMarker) {
+    pinnedMarker.closeTooltip();
+    pinnedMarker.setStyle({ weight: 1, color: 'rgba(255,255,255,0.25)', fillOpacity: 0.75 });
+    pinnedMarker = null;
+    overlapGroup = [];
+    document.getElementById('overlap-indicator').style.display = 'none';
+  }
+}
+
+function highlightPinned() {
+  const m = overlapGroup[overlapIndex];
+  if (!m) return;
+  if (pinnedMarker && pinnedMarker !== m) {
+    pinnedMarker.setStyle({ weight: 1, color: 'rgba(255,255,255,0.25)', fillOpacity: 0.75 });
+    pinnedMarker.closeTooltip();
+  }
+  pinnedMarker = m;
+  m.bringToFront();
+  m.setStyle({ weight: 2, color: '#fff', fillOpacity: 1 });
+  m.openTooltip();
+
+  const indicator = document.getElementById('overlap-indicator');
+  if (overlapGroup.length > 1) {
+    indicator.textContent = `${overlapIndex + 1} / ${overlapGroup.length} obwodów w tym punkcie  (← →)`;
+    indicator.style.display = 'block';
+  } else {
+    indicator.style.display = 'none';
+  }
+}
+
+function cycleOverlap(delta) {
+  if (!pinnedMarker || overlapGroup.length < 2) return;
+  overlapIndex = (overlapIndex + delta + overlapGroup.length) % overlapGroup.length;
+  highlightPinned();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (!pinnedMarker) return;
+  if (e.key === 'Escape') { unpinMarker(); return; }
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); cycleOverlap(1); }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); cycleOverlap(-1); }
+});
+
+// Click on map background to unpin
+map.on('click', (e) => {
+  if (pinnedMarker) unpinMarker();
+});
+
+// ── Sidebar ──
+let sidebarSort = 'nr';
+let selectedObwNr = null;
+
+function shortAdres(adres) {
+  const parts = adres.split(',');
+  for (const p of parts) {
+    if (/ul\.|al\.|pl\.|os\.|rynek/i.test(p.trim())) return p.trim();
+  }
+  return parts[0].substring(0, 50);
+}
+
+function frekwencjaBarColor(val) {
+  const t = Math.min(Math.max(val / 55, 0), 1);
+  return `rgb(${Math.round(lerp(30, 59, t))},${Math.round(lerp(58, 130, t))},${Math.round(lerp(138, 246, t))})`;
+}
+
+function renderSidebar() {
+  const list = document.getElementById('sidebar-list');
+  const query = document.getElementById('sidebar-search').value.toLowerCase();
+
+  let filtered = obwodyData.filter(o => {
+    if (!query) return true;
+    return o.nr.toString().includes(query) || o.adres.toLowerCase().includes(query);
+  });
+
+  if (sidebarSort === 'nr') filtered.sort((a, b) => a.nr - b.nr);
+  else if (sidebarSort === 'frekwencja-desc') filtered.sort((a, b) => b.frekwencja - a.frekwencja);
+  else if (sidebarSort === 'frekwencja-asc') filtered.sort((a, b) => a.frekwencja - b.frekwencja);
+  else if (sidebarSort === 'uprawnieni') filtered.sort((a, b) => b.uprawnieni - a.uprawnieni);
+
+  const html = filtered.map(o => {
+    const sel = selectedObwNr === o.nr ? ' selected' : '';
+    const barW = Math.min(100, Math.max(1, o.frekwencja / 55 * 100));
+    return `<div class="sidebar-row${sel}" data-nr="${o.nr}">
+      <span class="row-nr">${o.nr}</span>
+      <div class="row-body">
+        <div class="row-adres" title="${o.adres}">${shortAdres(o.adres)}</div>
+        <div class="row-stats">
+          <div class="row-bar-track"><div class="row-bar-fill" style="width:${barW}%;background:${frekwencjaBarColor(o.frekwencja)}"></div></div>
+          <span class="row-pct">${o.frekwencja.toFixed(1)}%</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  list.innerHTML = html;
+
+  document.getElementById('sidebar-footer').textContent =
+    query ? `${filtered.length} z 453 komisji` : '453 komisji obwodowych';
+}
+
+function setSidebarSort(sort) {
+  sidebarSort = sort;
+  document.querySelectorAll('.sort-btn').forEach(b => b.classList.toggle('active', b.dataset.sort === sort));
+  renderSidebar();
+}
+
+function selectObwod(nr) {
+  const prev = selectedObwNr;
+  selectedObwNr = (prev === nr) ? null : nr;
+
+  // Update sidebar selection highlight
+  document.querySelectorAll('.sidebar-row').forEach(row => {
+    row.classList.toggle('selected', parseInt(row.dataset.nr) === selectedObwNr);
+  });
+
+  if (selectedObwNr === null) {
+    unpinMarker();
+    return;
+  }
+
+  // Find and pin the marker on the map
+  const marker = markers.find(m => m._obw && m._obw.nr === selectedObwNr);
+  if (marker) {
+    map.setView(marker.getLatLng(), Math.max(map.getZoom(), 14), { animate: true });
+    pinMarker(marker);
+  }
+
+  // Scroll the sidebar row into view
+  const row = document.querySelector(`.sidebar-row[data-nr="${selectedObwNr}"]`);
+  if (row) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+// Delegate click events on sidebar rows
+document.getElementById('sidebar-list').addEventListener('click', (e) => {
+  const row = e.target.closest('.sidebar-row');
+  if (row) selectObwod(parseInt(row.dataset.nr));
+});
+
+// Search input
+document.getElementById('sidebar-search').addEventListener('input', () => {
+  renderSidebar();
+});
+
+// Sync sidebar selection when pinning from the map
+const origHighlightPinned = highlightPinned;
+highlightPinned = function() {
+  origHighlightPinned();
+  if (pinnedMarker && pinnedMarker._obw) {
+    selectedObwNr = pinnedMarker._obw.nr;
+    document.querySelectorAll('.sidebar-row').forEach(row => {
+      row.classList.toggle('selected', parseInt(row.dataset.nr) === selectedObwNr);
+    });
+    const row = document.querySelector(`.sidebar-row[data-nr="${selectedObwNr}"]`);
+    if (row) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+};
+
+const origUnpinMarker = unpinMarker;
+unpinMarker = function() {
+  origUnpinMarker();
+  selectedObwNr = null;
+  document.querySelectorAll('.sidebar-row.selected').forEach(r => r.classList.remove('selected'));
+};
+
+fetch('obwody_geocoded.json')
+  .then(r => r.json())
+  .then(data => {
+    obwodyData = data;
+    renderMarkers();
+    renderSidebar();
+  })
+  .catch(err => {
+    console.error('Failed to load data:', err);
+    document.getElementById('legend').innerHTML = '<div style="color:#ef4444;padding:8px;">Nie udało się załadować danych. Upewnij się, że plik obwody_geocoded.json jest dostępny.</div>';
+  });
+</script>
+</body>
+</html>
